@@ -27,6 +27,7 @@ import type { GamepieceSelector } from "#chaincraft/effects/gamepiece-selector.j
 import { getInventory } from "#chaincraft/inventory/index.js";
 import { resolvePlayerTarget } from "#chaincraft/effects/player-target.js";
 import { GameRuntimeError } from "#chaincraft/errors.js";
+import { clearRevealOverride } from "#chaincraft/effects/reveal-hide.js";
 
 type InventoryTarget = {
   player?: "actor" | { param: string } | { stateRef: string };
@@ -137,5 +138,9 @@ export async function executeMove(
         },
       },
     });
+
+    // A reveal is knowledge granted by an action, not a property of the location.
+    const hidden = clearRevealOverride(session, pieceId);
+    if (hidden) session.events.emit({ kind: "state:change", change: hidden });
   }
 }

@@ -88,6 +88,8 @@ export interface PieceRevealedEvent {
 export interface PieceHiddenEvent {
   kind: "piece:hidden";
   pieceId: string;
+  /** Audience that held the override; used by projection only, never sent to clients. */
+  previousVisibleTo?: string[] | "all";
 }
 
 // ---------------------------------------------------------------------------

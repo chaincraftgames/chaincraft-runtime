@@ -733,10 +733,30 @@ export function projectStateChanges(
         break;
 
       case "piece:revealed":
-      case "piece:hidden":
-        // Always deliver — these inform the viewer about visibility changes.
-        projected = event;
+        // Piece IDs are identity-bearing: only the new audience may learn them.
+        projected =
+          event.visibleTo === "all" || event.visibleTo.includes(viewerId)
+            ? event
+            : null;
         break;
+
+      case "piece:hidden": {
+        const wasInAudience =
+          event.previousVisibleTo === "all" ||
+          (event.previousVisibleTo?.includes(viewerId) ?? false);
+        const stillSees = canViewerSeePieceById(
+          session,
+          event.pieceId,
+          pieceLocations,
+          viewerId,
+        );
+        // Rebuilt so previousVisibleTo never reaches the wire.
+        projected =
+          wasInAudience && !stillSees
+            ? { kind: "piece:hidden", pieceId: event.pieceId }
+            : null;
+        break;
+      }
 
       case "inventory:shuffled": {
         const { invConfig, ownerId } = resolveInventoryRef(

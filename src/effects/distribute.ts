@@ -31,6 +31,7 @@ import type { GameSession, EffectContext } from "#chaincraft/types.js";
 import { selectGamepieceRefs } from "#chaincraft/effects/gamepiece-selector.js";
 import type { GamepieceSelector } from "#chaincraft/effects/gamepiece-selector.js";
 import { getInventory } from "#chaincraft/inventory/index.js";
+import { clearRevealOverride } from "#chaincraft/effects/reveal-hide.js";
 
 type DistributeTarget = { inventory: string; roles?: string[] };
 type DistributeEffectDef = {
@@ -152,5 +153,10 @@ export async function executeDistribute(
         deals,
       },
     });
+
+    for (const { pieceId } of deals) {
+      const hidden = clearRevealOverride(session, pieceId);
+      if (hidden) session.events.emit({ kind: "state:change", change: hidden });
+    }
   }
 }
