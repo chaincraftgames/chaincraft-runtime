@@ -55,6 +55,7 @@ export type {
   PieceRevealedEvent,
   PieceHiddenEvent,
   InventoryShuffledEvent,
+  InventoryTopChangedEvent,
   StatePropertyChangedEvent,
 } from "#chaincraft/api/state-change-events.js";
 export type { GameOutcome } from "#chaincraft/orchestration/types.js";

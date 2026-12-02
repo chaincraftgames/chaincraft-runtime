@@ -32,11 +32,29 @@ import type {
 // ---------------------------------------------------------------------------
 
 /**
+ * Position of a piece within an inventory: index for stack/none (0 = top) and line,
+ * "row:col" for grid, node id for graph.
+ */
+export type ProjectedPosition = number | string;
+
+/** Some pieces in the inventory are visible to the viewer; the rest are not. */
+export interface PartialProjectedInventory {
+  redacted: "partial";
+  structure: InventoryData["structure"];
+  /** Omitted when the count is hidden from this viewer. */
+  count?: number;
+  visible: Array<{ at: ProjectedPosition; pieceId: string }>;
+  /** Occupied but unidentifiable positions; line/grid/graph only, omitted when the count is hidden. */
+  hidden?: ProjectedPosition[];
+}
+
+/**
  * A projected view of an inventory, respecting visibility rules.
- * Either contains the full inventory data, or a redacted view (count-only or hidden).
+ * Either contains the full inventory data, or a redacted view (partial, count-only or hidden).
  */
 export type ProjectedInventory =
   | InventoryData
+  | PartialProjectedInventory
   | { redacted: "count-only"; count: number }
   | { redacted: "hidden" };
 
@@ -110,7 +128,6 @@ function canViewerSeePiece(
     case "revealed":
       return piece.faceUp;
     case "top-revealed":
-      if (piece.faceUp) return true;
       return (
         inventoryData?.structure === "stack" &&
         inventoryData.pieceIds[0] === pieceId
@@ -133,31 +150,82 @@ function inventoryPieceCount(data: InventoryData): number {
   }
 }
 
+/** Every occupied position in an inventory with its piece id. */
+function occupiedPositions(
+  data: InventoryData,
+): Array<{ at: ProjectedPosition; pieceId: string }> {
+  const result: Array<{ at: ProjectedPosition; pieceId: string }> = [];
+  switch (data.structure) {
+    case "none":
+    case "stack":
+      data.pieceIds.forEach((pieceId, at) => result.push({ at, pieceId }));
+      break;
+    case "line":
+      data.slots.forEach((pieceId, at) => {
+        if (pieceId !== null) result.push({ at, pieceId });
+      });
+      break;
+    case "grid":
+      for (const [at, pieceId] of Object.entries(data.cells)) {
+        if (pieceId !== null) result.push({ at, pieceId });
+      }
+      break;
+    case "graph":
+      for (const [at, pieceId] of Object.entries(data.nodes)) {
+        if (pieceId !== null) result.push({ at, pieceId });
+      }
+      break;
+  }
+  return result;
+}
+
 /** Project an inventory's contents based on visibility rules. */
 function projectInventory(
   data: InventoryData,
   config: InventoryConfig | undefined,
   ownerId: string | undefined,
   viewerId: string,
+  gamepieces: Record<string, Gamepiece>,
 ): ProjectedInventory {
   if (!config) return data; // no config = full visibility
 
   const isOwner = viewerId === ownerId;
   const canSeePieces =
-    config.visibility === "always" ||
-    config.visibility === "revealed" ||
-    (config.visibility === "owner" && isOwner);
+    config.visibility === "always" || (config.visibility === "owner" && isOwner);
 
   if (canSeePieces) return data;
 
-  // Pieces hidden — check if count is visible
-  const countVis = config.countVisibility;
-  const canSeeCount =
-    countVis === "always" || (countVis === "owner" && isOwner);
+  const canSeeCount = isInventoryCountVisible(config, ownerId, viewerId);
 
-  return canSeeCount
-    ? { redacted: "count-only", count: inventoryPieceCount(data) }
-    : { redacted: "hidden" };
+  const visible: PartialProjectedInventory["visible"] = [];
+  const hidden: ProjectedPosition[] = [];
+  for (const { at, pieceId } of occupiedPositions(data)) {
+    const piece = gamepieces[pieceId];
+    if (
+      piece &&
+      canViewerSeePiece(piece, pieceId, config, data, ownerId, viewerId)
+    ) {
+      visible.push({ at, pieceId });
+    } else {
+      hidden.push(at);
+    }
+  }
+
+  if (visible.length === 0) {
+    return canSeeCount
+      ? { redacted: "count-only", count: inventoryPieceCount(data) }
+      : { redacted: "hidden" };
+  }
+
+  const trackHidden =
+    canSeeCount && data.structure !== "stack" && data.structure !== "none";
+  return {
+    redacted: "partial",
+    structure: data.structure,
+    ...(canSeeCount && { count: inventoryPieceCount(data) }),
+    visible,
+    ...(trackHidden && hidden.length > 0 && { hidden }),
+  };
 }
 
 /** Indicates if the piece properties are visible to the viewer. */
@@ -359,6 +427,7 @@ export function projectStateForPlayer(
       config.inventories[invId],
       undefined,
       viewerId,
+      state.gamepieces,
     );
   }
 
@@ -379,6 +448,7 @@ export function projectStateForPlayer(
         config.inventories[invId],
         playerId,
         viewerId,
+        state.gamepieces,
       );
     }
     players[playerId] = { properties, inventories };
@@ -768,10 +838,72 @@ export function projectStateChanges(
           : null;
         break;
       }
+
+      // Derived below from the final state; never produced by effects.
+      case "inventory:top-changed":
+        projected = null;
+        break;
     }
 
     if (projected) result.push(projected);
   }
 
+  result.push(...projectTopChanges(session, changes, pieceLocations, viewerId));
+
+  return result;
+}
+
+/**
+ * One `inventory:top-changed` per top-revealed inventory touched by the batch,
+ * carrying the final-state top so clients learn a newly exposed card.
+ */
+function projectTopChanges(
+  session: GameSession,
+  changes: StateChangeEvent[],
+  pieceLocations: Map<string, PieceLocation>,
+  viewerId: string,
+): StateChangeEvent[] {
+  const touched = new Map<string, InventoryRef>();
+  const touch = (ref: InventoryRef): void => {
+    touched.set(`${ref.ownerId ?? ""}|${ref.inventoryId}`, ref);
+  };
+  for (const event of changes) {
+    switch (event.kind) {
+      case "piece:moved":
+        touch(event.from.inventory);
+        touch(event.to.inventory);
+        break;
+      case "pieces:distributed":
+        touch(event.from.inventory);
+        for (const deal of event.deals) touch(deal.to.inventory);
+        break;
+      case "inventory:shuffled":
+        touch(event.inventory);
+        break;
+    }
+  }
+
+  const result: StateChangeEvent[] = [];
+  for (const ref of touched.values()) {
+    if (session.config.inventories[ref.inventoryId]?.visibility !== "top-revealed")
+      continue;
+    const data = lookupInventoryData(
+      session.state,
+      ref.inventoryId,
+      ref.ownerId,
+    );
+    if (data?.structure !== "stack") continue;
+    const topId = data.pieceIds[0];
+    result.push({
+      kind: "inventory:top-changed",
+      inventory: ref,
+      pieceId:
+        topId === undefined
+          ? null
+          : canViewerSeePieceById(session, topId, pieceLocations, viewerId)
+            ? topId
+            : "__redacted__",
+    });
+  }
   return result;
 }

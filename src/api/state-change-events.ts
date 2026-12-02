@@ -102,6 +102,17 @@ export interface InventoryShuffledEvent {
   inventory: InventoryRef;
 }
 
+/**
+ * The top piece of a top-revealed stack may have changed. Produced only by
+ * per-viewer projection, once per touched inventory per batch, never by effects.
+ */
+export interface InventoryTopChangedEvent {
+  kind: "inventory:top-changed";
+  inventory: InventoryRef;
+  /** Final top of the stack; null when empty, "__redacted__" when this viewer cannot see it. */
+  pieceId: string | null;
+}
+
 // ---------------------------------------------------------------------------
 // State property events
 // ---------------------------------------------------------------------------
@@ -132,4 +143,5 @@ export type StateChangeEvent =
   | PieceRevealedEvent
   | PieceHiddenEvent
   | InventoryShuffledEvent
+  | InventoryTopChangedEvent
   | StatePropertyChangedEvent;

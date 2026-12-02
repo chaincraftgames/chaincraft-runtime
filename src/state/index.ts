@@ -15,6 +15,8 @@ export { projectStateForPlayer } from '#chaincraft/state/projection.js';
 export type {
   ProjectedState,
   ProjectedInventory,
+  PartialProjectedInventory,
+  ProjectedPosition,
   ProjectedGamepiece,
   ProjectedPlayerState,
 } from '#chaincraft/state/projection.js';

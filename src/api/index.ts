@@ -23,5 +23,6 @@ export type {
   PieceRevealedEvent,
   PieceHiddenEvent,
   InventoryShuffledEvent,
+  InventoryTopChangedEvent,
   StatePropertyChangedEvent,
 } from './state-change-events.js';
