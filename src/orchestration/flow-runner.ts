@@ -372,6 +372,8 @@ function advanceTurn(
         cursor,
         grammar: node.grammar,
         nodeLabel: node.label,
+        ...(node.hooks?.onTurnStart && { onTurnStart: node.hooks.onTurnStart }),
+        ...(node.hooks?.onTurnEnd && { onTurnEnd: node.hooks.onTurnEnd }),
       };
     }
 
@@ -506,7 +508,7 @@ function buildNodesByIdMap(root: FlowNode): Map<string, FlowNode> {
 }
 
 /** Builds queue items for the given hook effects and actor ID. */
-function buildHookItems(
+export function buildHookItems(
   effects: EffectRef[] | undefined,
   actorId: string | undefined,
 ): QueueItem[] {

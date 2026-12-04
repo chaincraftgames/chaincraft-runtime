@@ -240,6 +240,10 @@ export interface PlayerTurnInit {
   grammar: Grammar;
   /** Label for action-select suspension prompts. */
   nodeLabel?: string;
+  /** Effects queued for this player before their first prompt. */
+  onTurnStart?: EffectRef[];
+  /** Effects queued for this player once their grammar is done. */
+  onTurnEnd?: EffectRef[];
 }
 
 /**
@@ -260,6 +264,10 @@ export interface PlayerTurnState {
   grammar: Grammar;
   /** Label for action-select prompts. */
   nodeLabel?: string;
+  /** Effects to queue once the grammar is done; the player is done after they drain. */
+  onTurnEnd?: EffectRef[];
+  /** True once `onTurnEnd` has been queued, so it never runs twice. */
+  turnEndQueued: boolean;
 }
 
 /** The active turn: one fork of a turn node (one actor for round-robin/single, all actors for simultaneous). */

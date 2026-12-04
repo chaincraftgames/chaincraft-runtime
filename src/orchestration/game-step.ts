@@ -76,6 +76,7 @@ import {
   getAnswerRejectionReason,
 } from "#chaincraft/orchestration/input-check.js";
 import { hasCompletion } from "#chaincraft/orchestration/input-completion.js";
+import { buildHookItems } from "#chaincraft/orchestration/flow-runner.js";
 import { StepBudgetExceededError } from "#chaincraft/orchestration/errors.js";
 import { GameRuntimeError, isGameRuntimeError } from "#chaincraft/errors.js";
 import type { FaultSite } from "#chaincraft/errors.js";
@@ -265,12 +266,14 @@ function initPlayerTurns(
   state.playerTurns = {};
   for (const [playerId, init] of Object.entries(playerTurns)) {
     state.playerTurns[playerId] = {
-      queue: [],
+      queue: buildHookItems(init.onTurnStart, playerId),
       pending: undefined,
       done: false,
       cursor: init.cursor,
       grammar: init.grammar,
       nodeLabel: init.nodeLabel,
+      ...(init.onTurnEnd && { onTurnEnd: init.onTurnEnd }),
+      turnEndQueued: false,
     };
   }
   state.turn = { nodeId, label, actors: Object.keys(playerTurns) };
@@ -342,6 +345,11 @@ export async function drainPlayerTurn(
         deps.resolveOptions,
       );
       if (signal.kind === 'done') {
+        if (playerTurn.onTurnEnd?.length && !playerTurn.turnEndQueued) {
+          playerTurn.turnEndQueued = true;
+          playerTurn.queue.push(...buildHookItems(playerTurn.onTurnEnd, playerId));
+          return { kind: 'continue' };
+        }
         playerTurn.done = true;
         return { kind: 'turn-complete' };
       }

@@ -474,7 +474,7 @@ export type TurnFlowNode = {
    * Only meaningful when ordering.kind is 'simultaneous'.
    */
   revealAtJoin?: boolean;
-  hooks?: FlowHooks;
+  hooks?: TurnHooks;
 };
 
 export type LoopFlowNode = {
@@ -509,6 +509,16 @@ export type LoopFlowNode = {
 export type FlowHooks = {
   onEnter?: EffectRef[];
   onComplete?: EffectRef[];
+};
+
+/**
+ * Turn nodes also run effects once per acting player, with that player as the actor:
+ * `onTurnStart` before their first prompt, `onTurnEnd` after their grammar completes
+ * and before any `checkAfter: 'turn'` loop exit is evaluated.
+ */
+export type TurnHooks = FlowHooks & {
+  onTurnStart?: EffectRef[];
+  onTurnEnd?: EffectRef[];
 };
 
 export type EffectRef = { ref: string } | Record<string, unknown>; // named ref or inline effect
