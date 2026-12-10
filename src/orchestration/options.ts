@@ -10,14 +10,21 @@
 // once the engine passes the actor through.
 // ---------------------------------------------------------------------------
 
-import type { GamepieceSelectInputType, NumberInputType } from "#chaincraft/types.js";
+import type {
+  GamepieceSelectInputType,
+  InventoryPositionInputType,
+  NumberInputType,
+} from "#chaincraft/types.js";
 import type {
   GameExecutionState,
   EngineInput,
   CollectedInputs,
   InputOption,
 } from "#chaincraft/orchestration/types.js";
-import { getInventory } from "#chaincraft/inventory/index.js";
+import { 
+  getInventory, 
+  GridInventory 
+} from "#chaincraft/inventory/index.js";
 import { GameRuntimeError } from "#chaincraft/errors.js";
 
 /** Largest whole-number range listed as options; wider ranges are value-checked only. */
@@ -69,6 +76,9 @@ function structuralOptions(
     case "gamepiece-select":
       return resolveGamepieceOptions(state, type, actorId, collected);
 
+    case "inventory-position":
+      return resolvePositionOptions(state, type, actorId, collected);
+
     // Free-form or engine-resolved elsewhere: no finite options.
     // ('action-select' options are supplied by the player runner, which owns
     // the grammar; this resolver never sees them.)
@@ -101,29 +111,10 @@ function resolveGamepieceOptions(
   collected?: CollectedInputs,
 ): string[] | undefined {
   const { session } = state;
-  const invConfig = session.config.inventories[type.inventory];
-  const scope = invConfig?.scope ?? "game";
+  const scoped = resolveScopedPlayer(state, type, actorId, collected);
+  if (scoped.unresolved) return undefined;
 
-  let playerId: string | undefined;
-  if (scope === "player") {
-    if (type.fromPlayer && type.fromPlayer !== "actor") {
-      const paramId = type.fromPlayer.param;
-      const owner = collected?.[paramId];
-      if (typeof owner !== "string" || !session.players.includes(owner)) {
-        throw new GameRuntimeError(
-          "from-player-invalid",
-          `gamepiece-select fromPlayer param "${paramId}" does not resolve to a player ` +
-            `(got ${JSON.stringify(owner)}); it must reference an earlier player-select input`,
-        );
-      }
-      playerId = owner;
-    } else {
-      if (!actorId) return undefined;
-      playerId = actorId;
-    }
-  }
-
-  const inv = getInventory(session, type.inventory, playerId);
+  const inv = getInventory(session, type.inventory, scoped.playerId);
   if (!inv) return undefined;
 
   let ids = inv.select("all");
@@ -133,4 +124,43 @@ function resolveGamepieceOptions(
     );
   }
   return ids;
+}
+
+/** Every cell key of a game- or player-scoped grid inventory; undefined for other structures. */
+function resolvePositionOptions(
+  state: GameExecutionState,
+  type: InventoryPositionInputType,
+  actorId?: string,
+  collected?: CollectedInputs,
+): string[] | undefined {
+  const scoped = resolveScopedPlayer(state, type, actorId, collected);
+  if (scoped.unresolved) return undefined;
+
+  const inv = getInventory(state.session, type.inventory, scoped.playerId);
+  return inv instanceof GridInventory ? inv.cellKeys() : undefined;
+}
+
+/** The player whose inventory a selection reads: none for game scope, else fromPlayer (default actor). */
+function resolveScopedPlayer(
+  state: GameExecutionState,
+  type: GamepieceSelectInputType | InventoryPositionInputType,
+  actorId?: string,
+  collected?: CollectedInputs,
+): { playerId?: string; unresolved?: true } {
+  const { session } = state;
+  if ((session.config.inventories[type.inventory]?.scope ?? "game") !== "player") return {};
+
+  if (type.fromPlayer && type.fromPlayer !== "actor") {
+    const paramId = type.fromPlayer.param;
+    const owner = collected?.[paramId];
+    if (typeof owner !== "string" || !session.players.includes(owner)) {
+      throw new GameRuntimeError(
+        "from-player-invalid",
+        `${type.kind} fromPlayer param "${paramId}" does not resolve to a player ` +
+          `(got ${JSON.stringify(owner)}); it must reference an earlier player-select input`,
+      );
+    }
+    return { playerId: owner };
+  }
+  return actorId ? { playerId: actorId } : { unresolved: true };
 }

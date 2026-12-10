@@ -72,7 +72,7 @@ export type InventoryPosition =
   | { kind: "stack-bottom" }
   | { kind: "stack-index"; index: number }
   | { kind: "line-index"; index: number }
-  | { kind: "grid-cell"; row: string | number; col: string | number }
+  | { kind: "grid-cell"; row: number; col: number }
   | { kind: "graph-node"; nodeId: string };
 
 // ---------------------------------------------------------------------------

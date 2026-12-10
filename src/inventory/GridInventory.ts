@@ -65,8 +65,13 @@ export class GridInventory implements Inventory {
       (k) => this.data.cells[k] === pieceId,
     );
     if (!key) return undefined;
-    const [row, col] = key.split(":");
+    const [row, col] = key.split(":").map(Number);
     return { kind: "grid-cell", row, col };
+  }
+
+  /** Every cell key `"row:col"`, in grid order. */
+  cellKeys(): string[] {
+    return Object.keys(this.data.cells);
   }
 
   remove(pieceId: string): void {

@@ -23,6 +23,7 @@ export const FAULT_ORIGINS = {
   "selector-no-player": "spec",
   "move-destination-no-player": "spec",
   "move-destination-missing": "spec",
+  "move-invalid-position": "spec",
   "shuffle-inventory-missing": "spec",
   "set-state-invalid-ref": "spec",
   "set-state-invalid-path": "spec",

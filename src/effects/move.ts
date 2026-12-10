@@ -25,6 +25,7 @@ import type {
 import { selectGamepieceRefs } from "#chaincraft/effects/gamepiece-selector.js";
 import type { GamepieceSelector } from "#chaincraft/effects/gamepiece-selector.js";
 import { getInventory } from "#chaincraft/inventory/index.js";
+import type { Inventory } from "#chaincraft/inventory/Inventory.js";
 import { resolvePlayerTarget } from "#chaincraft/effects/player-target.js";
 import { GameRuntimeError } from "#chaincraft/errors.js";
 import { clearRevealOverride } from "#chaincraft/effects/reveal-hide.js";
@@ -39,19 +40,33 @@ type MoveEffectDef = { from: GamepieceSelector; to: InventoryTarget };
 
 /**
  * Resolve the placement from the `to.at` field.
- * If `at` is `{ param: inputId }`, resolve from action inputs.
+ * If `at` is `{ param: inputId }`, resolve from action inputs; a `"row:col"` answer
+ * into a grid becomes a numeric grid-cell.
  * Otherwise return the literal InventoryPlacement (or undefined for bag inventories).
  */
 function resolvePlacement(
   at: InventoryTarget["at"],
   actionInputs: Record<string, unknown>,
+  destInv: Inventory,
 ): InventoryPosition | undefined {
   if (!at) return undefined;
   if ("param" in at) {
     const val = actionInputs[at.param];
+    if (destInv.structure === "grid" && typeof val === "string") return parseCellKey(val);
     return val as InventoryPosition | undefined;
   }
   return at as InventoryPosition;
+}
+
+function parseCellKey(key: string): InventoryPosition {
+  const match = /^(\d+):(\d+)$/.exec(key);
+  if (!match) {
+    throw new GameRuntimeError(
+      "move-invalid-position",
+      `Grid position "${key}" is not a "row:col" cell key`,
+    );
+  }
+  return { kind: "grid-cell", row: Number(match[1]), col: Number(match[2]) };
 }
 
 export async function executeMove(
@@ -97,7 +112,7 @@ export async function executeMove(
   }
 
   // 3. Resolve placement
-  const placement = resolvePlacement(to.at, ctx.actionInputs);
+  const placement = resolvePlacement(to.at, ctx.actionInputs, destInv);
 
   // 4. Move each piece
   for (const { pieceId, inventory: sourceInv, ownerId: fromOwnerId } of selected) {
