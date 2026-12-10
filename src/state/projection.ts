@@ -398,6 +398,32 @@ function extractPieceIds(data: InventoryData): string[] {
   }
 }
 
+/** A piece as the viewer may see it. The caller has checked the viewer can see the piece. */
+function projectGamepiece(
+  session: GameSession,
+  piece: Gamepiece,
+  viewerId: string,
+): ProjectedGamepiece {
+  const typeConfig = session.config.gamepieceTypes[piece.typeId];
+  return {
+    typeId: piece.typeId,
+    ownerId: piece.ownerId,
+    properties: projectGamepieceProperties(
+      piece.properties,
+      typeConfig?.properties ?? {},
+      piece.ownerId,
+      viewerId,
+      isPieceRevealedTo(piece, viewerId),
+    ),
+    faceUp: piece.faceUp,
+    ...(piece.faceValue !== undefined && { faceValue: piece.faceValue }),
+    ...(piece.orientationIndex !== undefined && {
+      orientationIndex: piece.orientationIndex,
+    }),
+    exhausted: piece.exhausted,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Main projection function
 // ---------------------------------------------------------------------------
@@ -471,26 +497,7 @@ export function projectStateForPlayer(
     )
       continue;
 
-    const typeConfig = config.gamepieceTypes[piece.typeId];
-    const propConfigs = typeConfig?.properties ?? {};
-
-    gamepieces[pieceId] = {
-      typeId: piece.typeId,
-      ownerId: piece.ownerId,
-      properties: projectGamepieceProperties(
-        piece.properties,
-        propConfigs,
-        piece.ownerId,
-        viewerId,
-        isPieceRevealedTo(piece, viewerId),
-      ),
-      faceUp: piece.faceUp,
-      ...(piece.faceValue !== undefined && { faceValue: piece.faceValue }),
-      ...(piece.orientationIndex !== undefined && {
-        orientationIndex: piece.orientationIndex,
-      }),
-      exhausted: piece.exhausted,
-    };
+    gamepieces[pieceId] = projectGamepiece(session, piece, viewerId);
   }
 
   return { gameProperties, gameInventories, players, gamepieces };
@@ -850,7 +857,45 @@ export function projectStateChanges(
 
   result.push(...projectTopChanges(session, changes, pieceLocations, viewerId));
 
-  return result;
+  return result.map((event) => withPieces(session, event, pieceLocations, viewerId));
+}
+
+/**
+ * Attach the viewer's view of each piece an event names, when they can see it, so clients can
+ * show pieces that became visible during the batch. Uses the state at projection time (the end
+ * of the batch, which the controller flushes at every turn boundary).
+ */
+function withPieces(
+  session: GameSession,
+  event: StateChangeEvent,
+  pieceLocations: Map<string, PieceLocation>,
+  viewerId: string,
+): StateChangeEvent {
+  const view = (pieceId: string | null) => {
+    if (!pieceId || pieceId === "__redacted__") return undefined;
+    const piece = session.state.gamepieces[pieceId];
+    if (!piece || !canViewerSeePieceById(session, pieceId, pieceLocations, viewerId)) return undefined;
+    return projectGamepiece(session, piece, viewerId);
+  };
+  switch (event.kind) {
+    case "piece:moved":
+    case "piece:flipped":
+    case "piece:revealed":
+    case "inventory:top-changed": {
+      const piece = view(event.pieceId);
+      return piece ? { ...event, piece } : event;
+    }
+    case "pieces:distributed":
+      return {
+        ...event,
+        deals: event.deals.map((deal) => {
+          const piece = view(deal.pieceId);
+          return piece ? { ...deal, piece } : deal;
+        }),
+      };
+    default:
+      return event;
+  }
 }
 
 /**

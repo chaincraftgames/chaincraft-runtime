@@ -4,7 +4,16 @@
 // ---------------------------------------------------------------------------
 
 import type { InventoryPosition } from "#chaincraft/types.js";
+import type { ProjectedGamepiece } from "#chaincraft/state/projection.js";
 export type { InventoryPosition };
+
+/**
+ * `piece` on an event: the piece as the receiving player may see it (same shape as
+ * `ProjectedState.gamepieces`). Added by per-viewer projection whenever the event names a piece
+ * the viewer can see, so a client can show a piece that just became visible (dealt to them,
+ * drawn face up, revealed) without fetching the whole state. Never set by effects.
+ */
+type WithPiece = { piece?: ProjectedGamepiece };
 
 // ---------------------------------------------------------------------------
 // Shared references
@@ -22,7 +31,7 @@ export interface InventoryRef {
 // ---------------------------------------------------------------------------
 
 /** A piece moved between inventories or was repositioned within one. */
-export interface PieceMovedEvent {
+export interface PieceMovedEvent extends WithPiece {
   kind: "piece:moved";
   pieceId: string;
   from: { inventory: InventoryRef; position?: InventoryPosition };
@@ -34,14 +43,16 @@ export interface PiecesDistributedEvent {
   kind: "pieces:distributed";
   from: { inventory: InventoryRef; position?: InventoryPosition };
   /** Ordered — reflects deal sequence (first entry dealt first). */
-  deals: Array<{
-    pieceId: string;
-    to: { inventory: InventoryRef; position?: InventoryPosition };
-  }>;
+  deals: Array<
+    {
+      pieceId: string;
+      to: { inventory: InventoryRef; position?: InventoryPosition };
+    } & WithPiece
+  >;
 }
 
 /** A piece was flipped face-up or face-down. */
-export interface PieceFlippedEvent {
+export interface PieceFlippedEvent extends WithPiece {
   kind: "piece:flipped";
   pieceId: string;
   faceUp: boolean;
@@ -78,7 +89,7 @@ export interface PiecePropertyChangedEvent {
 }
 
 /** A piece was revealed to specific players (visibility override applied). */
-export interface PieceRevealedEvent {
+export interface PieceRevealedEvent extends WithPiece {
   kind: "piece:revealed";
   pieceId: string;
   visibleTo: string[] | "all";
@@ -106,7 +117,7 @@ export interface InventoryShuffledEvent {
  * The top piece of a top-revealed stack may have changed. Produced only by
  * per-viewer projection, once per touched inventory per batch, never by effects.
  */
-export interface InventoryTopChangedEvent {
+export interface InventoryTopChangedEvent extends WithPiece {
   kind: "inventory:top-changed";
   inventory: InventoryRef;
   /** Final top of the stack; null when empty, "__redacted__" when this viewer cannot see it. */
