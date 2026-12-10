@@ -244,6 +244,8 @@ describe('inventory:top-changed', () => {
       kind: 'inventory:top-changed',
       inventory: { inventoryId: 'discard', ownerId: undefined },
       pieceId: 'd2',
+      // The newly exposed card, as bob may see it.
+      piece: expect.objectContaining({ typeId: 'card', faceUp: true }),
     });
     expect(bob.filter((c) => c.kind === 'inventory:top-changed')).toHaveLength(1);
   });
@@ -256,7 +258,12 @@ describe('inventory:top-changed', () => {
     await executeMove(session, ctx(draw));
     const events = projectStateChanges(session, changes, 'bob').filter((c) => c.kind === 'inventory:top-changed');
     expect(events).toEqual([
-      { kind: 'inventory:top-changed', inventory: { inventoryId: 'discard', ownerId: undefined }, pieceId: 'd3' },
+      {
+        kind: 'inventory:top-changed',
+        inventory: { inventoryId: 'discard', ownerId: undefined },
+        pieceId: 'd3',
+        piece: expect.objectContaining({ typeId: 'card' }),
+      },
     ]);
   });
 
