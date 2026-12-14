@@ -24,12 +24,15 @@ import {
   isPlayerAnswered,
 } from "#chaincraft/orchestration/input-check.js";
 import type { Rejection } from "#chaincraft/orchestration/input-check.js";
+import { inputOwner } from "#chaincraft/orchestration/options.js";
 import { GameRuntimeError } from "#chaincraft/errors.js";
 
 /** The prompt that would follow the walked answers. */
 export interface NextInput {
   input: EngineInput;
   options?: InputOption[];
+  /** See PlayerInputSuspension.ownerId. */
+  ownerId?: string;
 }
 
 export type WalkResult =
@@ -136,9 +139,14 @@ export function walkResponses(
       deps.resolveOptions,
     );
     if (index === responses.length) {
+      const ownerId = inputOwner(state, input, playerId, group.collected);
       return {
         kind: "ok",
-        next: { input, ...(options !== undefined && { options }) },
+        next: {
+          input,
+          ...(options !== undefined && { options }),
+          ...(ownerId !== undefined && { ownerId }),
+        },
       };
     }
     const rejection = answer(input, group.collected, options, responses[index]);
