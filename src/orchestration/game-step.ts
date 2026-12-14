@@ -76,6 +76,7 @@ import {
   getAnswerRejectionReason,
 } from "#chaincraft/orchestration/input-check.js";
 import { hasCompletion } from "#chaincraft/orchestration/input-completion.js";
+import { inputOwner } from "#chaincraft/orchestration/options.js";
 import { buildHookItems } from "#chaincraft/orchestration/flow-runner.js";
 import { StepBudgetExceededError } from "#chaincraft/orchestration/errors.js";
 import { GameRuntimeError, isGameRuntimeError } from "#chaincraft/errors.js";
@@ -529,12 +530,14 @@ async function drainQueue(
             'the action should not have been offered',
         );
       }
+      const ownerId = inputOwner(state, item.input, actorId, collected);
       const suspension: PlayerInputSuspension = {
         kind: 'player-input',
         awaiting: item.group.actorId,
         response: undefined,
         input: item.input,
         ...(options !== undefined && { options }),
+        ...(ownerId !== undefined && { ownerId }),
       };
       state.session.events.emit({
         kind: 'input:prompt',

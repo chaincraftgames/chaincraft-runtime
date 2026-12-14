@@ -140,6 +140,21 @@ function resolvePositionOptions(
   return inv instanceof GridInventory ? inv.cellKeys() : undefined;
 }
 
+/**
+ * The player whose inventory the input selects from, for clients that must show it. Undefined
+ * for other input kinds and for game-scoped inventories.
+ */
+export function inputOwner(
+  state: GameExecutionState,
+  input: EngineInput,
+  actorId: string,
+  collected: CollectedInputs,
+): string | undefined {
+  const type = input.type;
+  if (type.kind !== "gamepiece-select" && type.kind !== "inventory-position") return undefined;
+  return resolveScopedPlayer(state, type, actorId, collected).playerId;
+}
+
 /** The player whose inventory a selection reads: none for game scope, else fromPlayer (default actor). */
 function resolveScopedPlayer(
   state: GameExecutionState,

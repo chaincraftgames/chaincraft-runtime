@@ -140,6 +140,8 @@ export interface PlayerInputSuspension {
    * Not used for action-select — those carry actions/canPass on their type.
    */
   options?: InputOption[];
+  /** Owner of the inventory a gamepiece-select / inventory-position input reads; absent for game scope. */
+  ownerId?: string;
   label?: string;
   /**
    * Optional deadline. On expiry, still-`awaiting` players resolve via a

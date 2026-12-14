@@ -1,6 +1,6 @@
 import type { GameSession, GameConfig, GameState, CompiledGameModule } from '#chaincraft/types.js';
 import type { GameExecutionState, EngineInput } from '#chaincraft/orchestration/types.js';
-import { resolveOptions, MAX_NUMBER_OPTIONS } from '#chaincraft/orchestration/options.js';
+import { resolveOptions, inputOwner, MAX_NUMBER_OPTIONS } from '#chaincraft/orchestration/options.js';
 import { hasCompletion, pruneDeadEnds } from '#chaincraft/orchestration/input-completion.js';
 import { inputOptions } from "#chaincraft/orchestration/input-check.js";
 import { nextPlayerTurnWork } from '#chaincraft/orchestration/player-effects-resolver.js';
@@ -92,6 +92,31 @@ describe('resolveOptions — gamepiece-select fromPlayer', () => {
     expect(() =>
       resolveOptions(makeExecState(), defenderInput, 'p1', { defenderOwner: 'nobody' }),
     ).toThrow(/defenderOwner/);
+  });
+});
+
+describe("inputOwner", () => {
+  it("is the actor for a player-scoped selection from the actor", () => {
+    const input: EngineInput = {
+      id: "attacker",
+      type: { kind: "gamepiece-select", inventory: "field", fromPlayer: "actor" },
+    };
+    expect(inputOwner(makeExecState(), input, "p1", {})).toBe("p1");
+  });
+
+  it("is the player chosen by the earlier input for { param }", () => {
+    expect(inputOwner(makeExecState(), defenderInput, "p1", { defenderOwner: "p2" })).toBe("p2");
+  });
+
+  it("is absent for a game-scoped inventory and for inputs that select no inventory", () => {
+    const gameScoped: EngineInput = {
+      id: "pick",
+      type: { kind: "gamepiece-select", inventory: "game:unassigned" },
+    };
+    expect(inputOwner(makeExecState(), gameScoped, "p1", {})).toBeUndefined();
+    expect(
+      inputOwner(makeExecState(), { id: "n", type: { kind: "number" } }, "p1", {}),
+    ).toBeUndefined();
   });
 });
 
