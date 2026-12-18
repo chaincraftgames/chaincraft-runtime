@@ -70,3 +70,4 @@ export type { NextInput, WalkResult } from "#chaincraft/orchestration/walk.js";
 export { evaluateWinConditions } from "#chaincraft/orchestration/win-conditions.js";
 export type { WinConditionResult } from "#chaincraft/orchestration/win-conditions.js";
 export type { ProjectedState } from "#chaincraft/state/projection.js";
+export { RUNTIME_VERSION } from "#chaincraft/version.js";
