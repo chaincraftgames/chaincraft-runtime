@@ -7,7 +7,7 @@
     "baseUrl": "./",
     "composite": true,
     "paths": {
-      "@chaincraft/text-game-engine/*": ["../../dist/*"]
+      "@chaincraftgames/text-game-engine/*": ["../../dist/*"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

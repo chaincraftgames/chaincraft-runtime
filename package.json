@@ -1,6 +1,6 @@
 {
-  "name": "@chaincraft/runtime",
-  "version": "0.1.0",
+  "name": "@chaincraftgames/runtime",
+  "version": "0.2.0",
   "description": "ChainCraft game runtime — deterministic execution engine for gamedef specs",
   "type": "module",
   "exports": {

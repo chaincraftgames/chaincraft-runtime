@@ -1,5 +1,5 @@
 {
-  "name": "@chaincraft/rps-module",
+  "name": "@chaincraftgames/rps-module",
   "version": "1.0.0",
   "description": "Rock Paper Scissors game module",
   "type": "module",
@@ -16,10 +16,10 @@
     "watch": "tsc-watch"
   },
   "peerDependencies": {
-    "@chaincraft/text-game-engine": "^1.0.0"
+    "@chaincraftgames/text-game-engine": "^1.0.0"
   },
   "devDependencies": {
-    "@chaincraft/text-game-engine": "file:../../dist",
+    "@chaincraftgames/text-game-engine": "file:../../dist",
     "typescript": "^5.7.2"
   }
 }
