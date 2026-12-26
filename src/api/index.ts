@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// @chaincraft/runtime — public API surface.
+// @chaincraftgames/runtime — public API surface.
 // Everything a host needs to drive a game session.
 // ---------------------------------------------------------------------------
 
